@@ -8,6 +8,8 @@
 </head>
 <body>
   <div id="viewer-canvas-wrap"></div>
+  <svg id="callout-lines" aria-hidden="true"></svg>
+  <div id="callout-layer"></div>
   <div id="hover-tooltip"></div>
 
   <!-- Top Header -->
@@ -21,6 +23,7 @@
     </div>
 
     <div class="top-actions">
+      <button class="btn active" id="btn-callouts" title="3D 모델 위 부품 번호 표시 켜기·끄기">부품 번호 ON</button>
       <button class="btn" id="btn-theme" title="스튜디오 배경 전환">스튜디오 밝게</button>
       <button class="btn" id="btn-autorotate" title="자동 회전">자동 회전</button>
       <button class="btn" id="btn-blueprint" title="원본 2D 분해도 및 파트 리스트 보기">2D 원본 도면</button>

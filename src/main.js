@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ASSEMBLY_GROUPS, PARTS_BOM, MESH_INFO } from './data/parts.js';
+import { ASSEMBLY_GROUPS, PARTS_BOM, MESH_INFO, PART_CALLOUTS } from './data/parts.js';
 import { createMaterials } from './scene/materials.js';
 import { buildBF30Model } from './scene/buildBF30.js';
 import { BF30Animator } from './scene/animation.js';
@@ -150,7 +150,9 @@ controls.addEventListener('start', () => {
 // =========================================================================
 let currentViewMode = 'solid';
 let selectedMeshKey = null;
+let selectedPartNo = null;
 let hoveredMeshKey = null;
+let showCallouts = true;
 
 const OUTER_SHELL_KEYS = new Set(['bodyL', 'bodyR', 'bodyCover', 'magCover']);
 
@@ -214,14 +216,48 @@ const hudCodesEl = document.getElementById('hud-codes');
 const hudDescEl = document.getElementById('hud-desc');
 const tooltipEl = document.getElementById('hover-tooltip');
 
-function selectAssembly(meshKey, { focusCamera = false, specificPart = null } = {}) {
+function selectAssembly(meshKey, { focusCamera = false, specificPart = null, scrollToBom = false } = {}) {
   selectedMeshKey = meshKey;
+  selectedPartNo = specificPart ? specificPart.no : null;
   applyVisualStates();
+  syncCalloutActiveStates();
 
   // Sync BOM row highlighting
   document.querySelectorAll('.bom-item').forEach((el) => {
+    const isExact = selectedPartNo !== null && Number(el.dataset.partNo) === selectedPartNo;
     el.classList.toggle('selected', el.dataset.meshKey === meshKey);
+    el.classList.toggle('exact-hit', isExact);
   });
+
+  if (scrollToBom && specificPart) {
+    // Ensure right drawer is open and showing BOM tab
+    if (rightDrawer.classList.contains('collapsed')) {
+      rightDrawer.classList.remove('collapsed');
+      btnToggleDrawer.classList.add('active');
+    }
+    document.querySelectorAll('.drawer-tab').forEach((t) => {
+      t.classList.toggle('active', t.dataset.tab === 'bom');
+    });
+    document.getElementById('tab-bom').style.display = 'flex';
+    document.getElementById('tab-specs').style.display = 'none';
+
+    // If current filter/search hides this part, reset filters so it is guaranteed visible
+    let targetRow = bomListEl.querySelector(`.bom-item[data-part-no="${specificPart.no}"]`);
+    if (!targetRow) {
+      bomSearchEl.value = '';
+      activeGroupFilter = 'all';
+      renderGroupChips();
+      renderBomList();
+      targetRow = bomListEl.querySelector(`.bom-item[data-part-no="${specificPart.no}"]`);
+    }
+    if (targetRow) {
+      // Re-trigger flash animation cleanly
+      targetRow.classList.remove('exact-hit');
+      void targetRow.offsetWidth;
+      targetRow.classList.add('exact-hit');
+      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 
   if (!meshKey || !MESH_INFO[meshKey]) {
     hudEl.classList.remove('visible');
@@ -298,9 +334,11 @@ function renderBomList() {
   });
 
   filtered.forEach((p) => {
+    const isExact = selectedPartNo !== null && selectedPartNo === p.no;
     const row = document.createElement('div');
-    row.className = `bom-item ${selectedMeshKey === p.meshKey ? 'selected' : ''}`;
+    row.className = `bom-item ${selectedMeshKey === p.meshKey ? 'selected' : ''} ${isExact ? 'exact-hit' : ''}`;
     row.dataset.meshKey = p.meshKey;
+    row.dataset.partNo = String(p.no);
     row.innerHTML = `
       <div class="bom-no">${p.no}</div>
       <div class="bom-info">
@@ -310,7 +348,7 @@ function renderBomList() {
       <div class="bom-qty">×${p.qty}</div>
     `;
     row.addEventListener('click', () => {
-      selectAssembly(p.meshKey, { focusCamera: true, specificPart: p });
+      selectAssembly(p.meshKey, { focusCamera: true, specificPart: p, scrollToBom: false });
     });
     bomListEl.appendChild(row);
   });
@@ -323,6 +361,162 @@ function renderBomList() {
 bomSearchEl.addEventListener('input', renderBomList);
 renderGroupChips();
 renderBomList();
+
+// =========================================================================
+// 6B. 3D PROJECTED PART NUMBER CALLOUTS (WITH SVG LEADER LINES -> BOM JUMP)
+// =========================================================================
+const calloutLayerEl = document.getElementById('callout-layer');
+const calloutSvgEl = document.getElementById('callout-lines');
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const bomByNo = new Map(PARTS_BOM.map((p) => [p.no, p]));
+const calloutItems = [];
+
+PART_CALLOUTS.forEach((cfg) => {
+  const assy = assemblies[cfg.meshKey];
+  const bomPart = bomByNo.get(cfg.no);
+  if (!assy || !bomPart) return;
+
+  // Attach anchor directly to moving sub-group for sliding parts like magB & contactArm
+  let parentObj = assy.group;
+  if (cfg.meshKey === 'magB' && animRefs.magBSlide) parentObj = animRefs.magBSlide;
+  if (cfg.meshKey === 'contactArm' && animRefs.contactSlide) parentObj = animRefs.contactSlide;
+
+  const anchorObj = new THREE.Object3D();
+  anchorObj.position.set(...cfg.anchor);
+  parentObj.add(anchorObj);
+
+  const labelObj = new THREE.Object3D();
+  labelObj.position.set(
+    cfg.anchor[0] + cfg.offset[0],
+    cfg.anchor[1] + cfg.offset[1],
+    cfg.anchor[2] + cfg.offset[2]
+  );
+  parentObj.add(labelObj);
+
+  // DOM Badge Button
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `callout-pin ${cfg.layer === 'interior' ? 'interior' : ''}`;
+  btn.textContent = String(cfg.no);
+  btn.title = `#${cfg.no} ${bomPart.name} (${bomPart.partNo})`;
+
+  btn.addEventListener('pointerenter', (e) => {
+    hoveredMeshKey = cfg.meshKey;
+    applyVisualStates();
+    tooltipEl.textContent = `#${cfg.no} ${bomPart.name}  ·  ${bomPart.partNo}`;
+    tooltipEl.style.left = `${e.clientX + 14}px`;
+    tooltipEl.style.top = `${e.clientY + 14}px`;
+    tooltipEl.style.display = 'block';
+  });
+
+  btn.addEventListener('pointermove', (e) => {
+    tooltipEl.style.left = `${e.clientX + 14}px`;
+    tooltipEl.style.top = `${e.clientY + 14}px`;
+  });
+
+  btn.addEventListener('pointerleave', () => {
+    if (hoveredMeshKey === cfg.meshKey) {
+      hoveredMeshKey = null;
+      applyVisualStates();
+    }
+    tooltipEl.style.display = 'none';
+  });
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectAssembly(cfg.meshKey, { focusCamera: false, specificPart: bomPart, scrollToBom: true });
+  });
+
+  calloutLayerEl.appendChild(btn);
+
+  // SVG Leader Line + Surface Anchor Dot
+  const line = document.createElementNS(SVG_NS, 'line');
+  if (cfg.layer === 'interior') line.classList.add('interior');
+  calloutSvgEl.appendChild(line);
+
+  const dot = document.createElementNS(SVG_NS, 'circle');
+  dot.setAttribute('r', '2.8');
+  dot.classList.add('anchor-dot');
+  if (cfg.layer === 'interior') dot.classList.add('interior');
+  calloutSvgEl.appendChild(dot);
+
+  calloutItems.push({ cfg, assy, bomPart, anchorObj, labelObj, btn, line, dot });
+});
+
+function syncCalloutActiveStates() {
+  for (const item of calloutItems) {
+    const isActive =
+      (selectedPartNo !== null && selectedPartNo === item.cfg.no) ||
+      (selectedPartNo === null && selectedMeshKey === item.cfg.meshKey);
+    item.btn.classList.toggle('active', isActive);
+    item.line.classList.toggle('active', isActive);
+    item.dot.classList.toggle('active', isActive);
+  }
+}
+
+const _projAnchor = new THREE.Vector3();
+const _projLabel = new THREE.Vector3();
+
+function updateCallouts() {
+  const showInterior = currentViewMode !== 'solid' || animator.currentExplode > 0.14;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const camZ = camera.position.z;
+
+  for (const item of calloutItems) {
+    const visible =
+      showCallouts &&
+      item.assy.group.visible &&
+      (item.cfg.layer === 'exterior' || showInterior);
+
+    if (!visible) {
+      item.btn.style.display = 'none';
+      item.line.style.display = 'none';
+      item.dot.style.display = 'none';
+      continue;
+    }
+
+    item.anchorObj.getWorldPosition(_projAnchor).project(camera);
+    item.labelObj.getWorldPosition(_projLabel).project(camera);
+
+    // Hide if behind camera
+    if (_projAnchor.z > 1 || _projLabel.z > 1) {
+      item.btn.style.display = 'none';
+      item.line.style.display = 'none';
+      item.dot.style.display = 'none';
+      continue;
+    }
+
+    const ax = (_projAnchor.x * 0.5 + 0.5) * w;
+    const ay = (-_projAnchor.y * 0.5 + 0.5) * h;
+    const lx = (_projLabel.x * 0.5 + 0.5) * w;
+    const ly = (-_projLabel.y * 0.5 + 0.5) * h;
+
+    // Dim pins strictly mounted on the far side of the tool when viewed from the opposite side
+    const isBackfacing =
+      currentViewMode === 'solid' &&
+      animator.currentExplode < 0.12 &&
+      ((item.cfg.side === 1 && camZ < -0.6) || (item.cfg.side === -1 && camZ > 0.6));
+
+    item.btn.classList.toggle('backfacing', isBackfacing);
+    item.btn.style.display = 'inline-flex';
+    item.btn.style.left = `${lx}px`;
+    item.btn.style.top = `${ly}px`;
+
+    const lineOpacity = isBackfacing ? '0.2' : '1';
+    item.line.style.display = 'block';
+    item.line.style.opacity = lineOpacity;
+    item.line.setAttribute('x1', ax.toFixed(1));
+    item.line.setAttribute('y1', ay.toFixed(1));
+    item.line.setAttribute('x2', lx.toFixed(1));
+    item.line.setAttribute('y2', ly.toFixed(1));
+
+    item.dot.style.display = 'block';
+    item.dot.style.opacity = lineOpacity;
+    item.dot.setAttribute('cx', ax.toFixed(1));
+    item.dot.setAttribute('cy', ay.toFixed(1));
+  }
+}
 
 // =========================================================================
 // 7. RAYCASTER FOR 3D PART HOVER & CLICK SELECTION
@@ -380,7 +574,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
   if (dist > 5) return; // User was orbiting, not clicking
   const hitKey = getHitMeshKey(e.clientX, e.clientY);
-  selectAssembly(hitKey, { focusCamera: false });
+  const matchingCallout = PART_CALLOUTS.find((c) => c.meshKey === hitKey);
+  const primaryPart = matchingCallout ? bomByNo.get(matchingCallout.no) : PARTS_BOM.find((p) => p.meshKey === hitKey);
+  selectAssembly(hitKey, { focusCamera: false, specificPart: primaryPart || null, scrollToBom: Boolean(primaryPart) });
 });
 
 // =========================================================================
@@ -464,7 +660,15 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Top bar toggles: Auto-Rotate, Studio Theme, Drawer, 2D Blueprint Modal
+// Top bar toggles: Callouts, Auto-Rotate, Studio Theme, Drawer, 2D Blueprint Modal
+const btnCallouts = document.getElementById('btn-callouts');
+btnCallouts.addEventListener('click', () => {
+  showCallouts = !showCallouts;
+  btnCallouts.classList.toggle('active', showCallouts);
+  btnCallouts.textContent = showCallouts ? '부품 번호 ON' : '부품 번호 OFF';
+  updateCallouts();
+});
+
 const btnAutoRotate = document.getElementById('btn-autorotate');
 btnAutoRotate.addEventListener('click', () => {
   controls.autoRotate = !controls.autoRotate;
@@ -573,6 +777,8 @@ function animate() {
   }
 
   controls.update();
+  scene.updateMatrixWorld();
+  updateCallouts();
   renderer.render(scene, camera);
 }
 

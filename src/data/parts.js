@@ -297,3 +297,38 @@ export const MESH_INFO = {
     summary: 'BF30 전용 18V 2.0Ah 슬라이드식 리튬이온 배터리로 공구 포함 총중량 2.58kg의 균형 잡힌 무게 배분을 제공합니다.'
   }
 };
+
+// 3D Part Number Callout Pins (attached directly to each 3D assembly in local coordinates)
+// layer: 'exterior' (always shown when callouts ON) | 'interior' (shown in Cutaway, X-Ray, Wireframe, or Explode >= 15%)
+export const PART_CALLOUTS = [
+  // Exterior visible callouts
+  { no: 24, meshKey: 'bodyL', anchor: [0.28, 1.05, 0.28], offset: [0.18, 0.24, 0.12], layer: 'exterior', side: 1 },
+  { no: 6, meshKey: 'bodyR', anchor: [0.32, 0.96, -0.28], offset: [0.20, 0.20, -0.18], layer: 'exterior', side: -1 },
+  { no: 7, meshKey: 'bodyCover', anchor: [-0.62, 1.14, 0.14], offset: [-0.08, 0.24, 0.08], layer: 'exterior', side: 0 },
+  { no: 61, meshKey: 'noseGuide', anchor: [-1.06, 1.06, 0.10], offset: [-0.06, 0.24, 0.08], layer: 'exterior', side: 0 },
+  { no: 63, meshKey: 'contactArm', anchor: [-1.18, 0.95, 0.04], offset: [-0.10, -0.02, 0.14], layer: 'exterior', side: 0 },
+  { no: 90, meshKey: 'workLed', anchor: [-0.88, 0.78, 0.06], offset: [-0.12, -0.04, 0.16], layer: 'exterior', side: 0 },
+  { no: 78, meshKey: 'magB', anchor: [-1.07, 0.36, 0.06], offset: [-0.10, 0.04, 0.14], layer: 'exterior', side: 0 },
+  { no: 56, meshKey: 'magCover', anchor: [-0.95, 0.02, 0.11], offset: [-0.10, -0.04, 0.16], layer: 'exterior', side: 1 },
+  { no: 69, meshKey: 'magA', anchor: [-0.90, -0.44, 0.10], offset: [-0.12, -0.04, 0.14], layer: 'exterior', side: 0 },
+  { no: 80, meshKey: 'magEndCap', anchor: [-0.94, -1.05, 0.13], offset: [0.16, -0.08, 0.18], layer: 'exterior', side: 0 },
+  { no: 83, meshKey: 'clickLever', anchor: [-1.10, -1.00, 0.04], offset: [-0.12, -0.14, 0.10], layer: 'exterior', side: 0 },
+  { no: 9, meshKey: 'lockLever', anchor: [0.36, 0.61, 0.18], offset: [-0.14, 0.08, 0.16], layer: 'exterior', side: 1 },
+  { no: 11, meshKey: 'triggerAssy', anchor: [0.22, 0.44, 0.08], offset: [-0.12, -0.14, 0.14], layer: 'exterior', side: 0 },
+  { no: 26, meshKey: 'beltHook', anchor: [0.38, -0.82, 0.43], offset: [0.24, -0.08, 0.22], layer: 'exterior', side: 1 },
+  { no: 85, meshKey: 'ledPanel', anchor: [0.86, -0.65, 0.06], offset: [0.26, 0.08, 0.08], layer: 'exterior', side: 0 },
+
+  // Interior mechanical & electronic callouts (auto-reveal in Cutaway / X-Ray / Explode)
+  { no: 42, meshKey: 'mainSpringAssy', anchor: [-0.52, 0.06, 0.14], offset: [-0.18, 0.04, 0.22], layer: 'interior', side: 0 },
+  { no: 43, meshKey: 'pistonBlade', anchor: [-0.52, 0.66, 0.12], offset: [-0.20, 0.14, 0.20], layer: 'interior', side: 0 },
+  { no: 45, meshKey: 'pistonBlade', anchor: [-0.82, 0.96, 0.02], offset: [-0.12, 0.22, 0.14], layer: 'interior', side: 0 },
+  { no: 46, meshKey: 'bottomBlock', anchor: [-0.52, 0.88, 0.12], offset: [-0.08, 0.24, 0.16], layer: 'interior', side: 0 },
+  { no: 29, meshKey: 'weightBalance', anchor: [-0.52, -0.08, 0.19], offset: [0.16, -0.10, 0.22], layer: 'interior', side: 0 },
+  { no: 33, meshKey: 'pistonGuide', anchor: [-0.69, 0.34, 0.09], offset: [-0.24, 0.10, 0.14], layer: 'interior', side: 0 },
+  { no: 17, meshKey: 'spurGears', anchor: [-0.22, 0.78, 0.12], offset: [-0.02, 0.24, 0.22], layer: 'interior', side: 0 },
+  { no: 16, meshKey: 'gearAssy', anchor: [-0.22, 0.62, -0.13], offset: [0.08, -0.18, -0.22], layer: 'interior', side: -1 },
+  { no: 21, meshKey: 'motorAssy', anchor: [0.34, 0.87, 0.16], offset: [0.22, 0.22, 0.18], layer: 'interior', side: 0 },
+  { no: 14, meshKey: 'pcbAssy', anchor: [0.10, -0.64, 0.22], offset: [0.10, -0.20, 0.20], layer: 'interior', side: 0 },
+  { no: 12, meshKey: 'lWrench', anchor: [0.18, -0.64, -0.05], offset: [0.22, 0.18, -0.22], layer: 'interior', side: -1 },
+  { no: 58, meshKey: 'safetyLever', anchor: [-0.88, 0.84, 0.08], offset: [-0.22, -0.14, 0.16], layer: 'interior', side: 0 }
+];
